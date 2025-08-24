@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔐 登录页面</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #333;
+        }
+
+        .login-container {
+            background: white;
+            border-radius: 15px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2em;
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+
+        .login-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .login-btn:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status {
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .quick-login {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #e9ecef;
+        }
+
+        .quick-login h3 {
+            margin-bottom: 10px;
+            color: #495057;
+        }
+
+        .quick-btn {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            margin: 5px 0;
+            background: #e3f2fd;
+            color: #1976d2;
+            border: 1px solid #bbdefb;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .quick-btn:hover {
+            background: #bbdefb;
+            transform: translateY(-1px);
+        }
+
+        .token-display {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #e9ecef;
+            word-break: break-all;
+        }
+
+        .token-display h3 {
+            margin-bottom: 10px;
+            color: #495057;
+        }
+
+        .token-text {
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            background: #fff;
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+            word-break: break-all;
+        }
+
+        .copy-btn {
+            margin-top: 10px;
+            padding: 8px 16px;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .copy-btn:hover {
+            background: #218838;
+        }
+
+        .nav-links {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        .nav-links a {
+            display: inline-block;
+            margin: 5px 10px;
+            padding: 8px 16px;
+            background: #6c757d;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: background 0.3s ease;
+        }
+
+        .nav-links a:hover {
+            background: #5a6268;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <div class="header">
+            <h1>🔐 登录</h1>
+            <p>获取认证Token</p>
+        </div>
+
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="loginType">登录类型</label>
+                <select id="loginType" required>
+                    <option value="phone">手机号</option>
+                    <option value="email">邮箱</option>
+                    <option value="account">账号</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="account">账号</label>
+                <input type="text" id="account" placeholder="请输入账号" required>
+            </div>
+
+            <div class="form-group">
+                <label for="password">密码</label>
+                <input type="password" id="password" placeholder="请输入密码" required>
+            </div>
+
+            <button type="submit" class="login-btn" id="loginBtn">
+                登录
+            </button>
+        </form>
+
+        <div id="status" class="status info" style="display: none;">
+            准备登录...
+        </div>
+
+        <div class="quick-login">
+            <h3>🚀 快速登录</h3>
+            <button class="quick-btn" onclick="quickLogin('08012341234', 'liuzeyi1999', 'phone')">
+                测试账号1: 08012341234 (手机号)
+            </button>
+            <button class="quick-btn" onclick="quickLogin('test@example.com', 'password123', 'email')">
+                测试账号2: test@example.com (邮箱)
+            </button>
+            <button class="quick-btn" onclick="quickLogin('testuser', 'password123', 'account')">
+                测试账号3: testuser (账号)
+            </button>
+        </div>
+
+        <div id="tokenDisplay" class="token-display" style="display: none;">
+            <h3>🎫 认证Token</h3>
+            <div class="token-text" id="tokenText"></div>
+            <button class="copy-btn" onclick="copyToken()">复制Token</button>
+        </div>
+
+        <div class="nav-links">
+            <a href="live-test.html">🎥 直播测试</a>
+            <a href="live-broadcaster.html">📹 推流页面</a>
+            <a href="live-viewer.html">👀 观看页面</a>
+        </div>
+    </div>
+
+    <script>
+        let currentToken = null;
+
+        // 快速登录
+        function quickLogin(account, password, loginType) {
+            document.getElementById('loginType').value = loginType;
+            document.getElementById('account').value = account;
+            document.getElementById('password').value = password;
+            login();
+        }
+
+        // 登录函数
+        async function login() {
+            const loginType = document.getElementById('loginType').value;
+            const account = document.getElementById('account').value;
+            const password = document.getElementById('password').value;
+
+            if (!account || !password) {
+                showStatus('请填写完整的登录信息', 'error');
+                return;
+            }
+
+            showStatus('正在登录...', 'info');
+            document.getElementById('loginBtn').disabled = true;
+
+            try {
+                const response = await fetch('http://localhost:8082/api/v1/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        loginType: loginType,
+                        account: account,
+                        password: password
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                
+                if (data.code === 200 && data.data && data.data.token) {
+                    currentToken = data.data.token;
+                    showStatus('登录成功！', 'success');
+                    showToken(currentToken);
+                    
+                    // 保存token到localStorage
+                    localStorage.setItem('auth_token', currentToken);
+                    localStorage.setItem('user_info', JSON.stringify(data.data));
+                    
+                    console.log('✅ 登录成功:', data.data);
+                } else {
+                    throw new Error(data.message || '登录失败');
+                }
+
+            } catch (error) {
+                console.error('❌ 登录失败:', error);
+                showStatus('登录失败: ' + error.message, 'error');
+            } finally {
+                document.getElementById('loginBtn').disabled = false;
+            }
+        }
+
+        // 显示状态
+        function showStatus(message, type) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status ${type}`;
+            status.style.display = 'block';
+        }
+
+        // 显示token
+        function showToken(token) {
+            const tokenDisplay = document.getElementById('tokenDisplay');
+            const tokenText = document.getElementById('tokenText');
+            
+            tokenText.textContent = token;
+            tokenDisplay.style.display = 'block';
+        }
+
+        // 复制token
+        function copyToken() {
+            if (currentToken) {
+                navigator.clipboard.writeText(currentToken).then(() => {
+                    showStatus('Token已复制到剪贴板', 'success');
+                }).catch(() => {
+                    showStatus('复制失败，请手动复制', 'error');
+                });
+            }
+        }
+
+        // 表单提交
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            login();
+        });
+
+        // 页面加载完成后的初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🔐 登录页面已加载');
+            
+            // 检查是否已有token
+            const savedToken = localStorage.getItem('auth_token');
+            if (savedToken) {
+                currentToken = savedToken;
+                showStatus('已找到保存的Token', 'info');
+                showToken(savedToken);
+            } else {
+                showStatus('请登录获取Token', 'info');
+            }
+        });
+    </script>
+</body>
+</html>

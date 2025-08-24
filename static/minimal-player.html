@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>简单播放器</title>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .video-container {
+            width: 100%;
+            max-width: 640px;
+            margin: 20px auto;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        #video {
+            width: 100%;
+            height: auto;
+            background: #000;
+        }
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-primary { background: #2196F3; color: white; }
+        .btn-success { background: #4CAF50; color: white; }
+        .btn-danger { background: #f44336; color: white; }
+        .stream-list {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .stream-item {
+            padding: 10px;
+            margin: 5px 0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            cursor: pointer;
+            background: white;
+        }
+        .stream-item:hover {
+            background: #e3f2fd;
+        }
+        .stream-item.active {
+            background: #e8f5e8;
+            border-color: #4CAF50;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            text-align: center;
+        }
+        .status.offline { background: #ffebee; color: #c62828; }
+        .status.live { background: #e8f5e8; color: #2e7d32; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📺 直播播放器</h1>
+        
+        <div class="status offline" id="status">
+            状态: 未连接
+        </div>
+
+        <div class="video-container">
+            <video id="video" controls></video>
+        </div>
+
+        <div class="controls">
+            <button class="btn-primary" onclick="refreshStreams()">🔄 刷新直播列表</button>
+            <button class="btn-success" onclick="playStream()" disabled>▶️ 播放</button>
+            <button class="btn-danger" onclick="stopStream()" disabled>⏹️ 停止</button>
+            <button class="btn-primary" onclick="testSpecificStream()">🧪 测试特定流</button>
+            <button class="btn-primary" onclick="testKnownStreams()">🎯 测试已知流</button>
+        </div>
+
+        <div class="stream-list" id="streamList">
+            <h3>📡 可用直播流</h3>
+            <div id="streamsContainer">
+                <p>点击"刷新直播列表"获取可用的直播流</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let hls = null;
+        let video = document.getElementById('video');
+        let currentStream = null;
+        let availableStreams = [];
+
+        // 测试特定流
+        async function testSpecificStream() {
+            const streamKey = prompt('请输入要测试的流密钥:');
+            if (!streamKey) return;
+            
+            console.log('测试流:', streamKey);
+            const isAccessible = await testHLSStream(streamKey);
+            
+            if (isAccessible) {
+                // 如果流可访问，直接设置为当前流
+                currentStream = { 
+                    id: 'test', 
+                    streamKey: streamKey, 
+                    title: `测试流: ${streamKey}` 
+                };
+                
+                // 启用播放按钮
+                document.querySelector('.btn-success').disabled = false;
+                updateStatus(`已选择测试流: ${streamKey}`, 'live');
+                console.log('选择的测试流:', currentStream);
+            }
+        }
+
+        // 测试HLS流可访问性
+        async function testHLSStream(streamKey) {
+            const testUrl = `http://localhost:8088/live/${streamKey}/index.m3u8`;
+            try {
+                const response = await fetch(testUrl);
+                if (response.ok) {
+                    const content = await response.text();
+                    console.log(`✅ HLS流可访问: ${testUrl}`);
+                    console.log('HLS内容:', content);
+                    return true;
+                } else {
+                    console.error(`❌ HLS流不可访问: ${testUrl}, 状态: ${response.status}`);
+                    return false;
+                }
+            } catch (error) {
+                console.error(`❌ HLS流访问失败: ${testUrl}`, error);
+                return false;
+            }
+        }
+
+        // 测试已知可用的流
+        async function testKnownStreams() {
+            console.log('测试已知可用的流...');
+            
+            const knownStreams = [
+                { streamKey: '8e501cece91c1f6ee8069d7a6e15e3a9', title: '网页直播演示' },
+                { streamKey: '5668cad61b9955c977dfbaa5e1777f6e', title: '页面测试直播' },
+                { streamKey: 'test_key_001', title: '测试流' }
+            ];
+            
+            let availableCount = 0;
+            
+            for (const stream of knownStreams) {
+                console.log(`测试流: ${stream.title} (${stream.streamKey})`);
+                const isAccessible = await testHLSStream(stream.streamKey);
+                
+                if (isAccessible) {
+                    availableCount++;
+                    console.log(`✅ ${stream.title} 可访问`);
+                } else {
+                    console.log(`❌ ${stream.title} 不可访问`);
+                }
+            }
+            
+            if (availableCount > 0) {
+                alert(`找到 ${availableCount} 个可用的流！\n请点击"刷新直播列表"查看。`);
+                // 自动刷新流列表
+                await refreshStreams();
+            } else {
+                alert('没有找到可用的流。\n请检查HLS服务器是否正常运行。');
+            }
+        }
+
+        // 获取真正可用的HLS流
+        async function getAvailableHLSStreams() {
+            const availableStreams = [];
+            
+            // 已知可用的流密钥
+            const knownStreams = [
+                { streamKey: '8e501cece91c1f6ee8069d7a6e15e3a9', title: '网页直播演示' },
+                { streamKey: '5668cad61b9955c977dfbaa5e1777f6e', title: '页面测试直播' },
+                { streamKey: 'test_key_001', title: '测试流' }
+            ];
+            
+            for (const stream of knownStreams) {
+                const isAccessible = await testHLSStream(stream.streamKey);
+                if (isAccessible) {
+                    availableStreams.push({
+                        id: stream.streamKey,
+                        stream_key: stream.streamKey,
+                        title: stream.title,
+                        status: 1
+                    });
+                }
+            }
+            
+            return availableStreams;
+        }
+
+        // 刷新直播流列表
+        async function refreshStreams() {
+            try {
+                console.log('开始刷新直播流列表...');
+                
+                // 首先获取真正可用的HLS流
+                const hlsStreams = await getAvailableHLSStreams();
+                console.log('找到可用的HLS流:', hlsStreams);
+                
+                // 然后尝试从API获取流列表
+                let apiStreams = [];
+                try {
+                    const response = await fetch('/api/v1/live/streams');
+                    const data = await response.json();
+                    
+                    console.log('API返回数据:', data);
+                    
+                    // 处理不同的数据格式
+                    if (Array.isArray(data)) {
+                        apiStreams = data;
+                    } else if (data.success && data.data) {
+                        apiStreams = data.data;
+                    }
+                    
+                    // 过滤API流：状态为1且有流密钥
+                    apiStreams = apiStreams.filter(stream => {
+                        const hasValidStatus = stream.status === 1;
+                        const hasStreamKey = stream.stream_key && stream.stream_key.length > 0;
+                        return hasValidStatus && hasStreamKey;
+                    });
+                    
+                    console.log('API过滤后的流:', apiStreams);
+                } catch (error) {
+                    console.error('API调用失败:', error);
+                }
+                
+                // 合并流列表，优先显示有HLS文件的流
+                const allStreams = [...hlsStreams, ...apiStreams];
+                
+                // 去重（基于stream_key）
+                const uniqueStreams = [];
+                const seenKeys = new Set();
+                
+                for (const stream of allStreams) {
+                    if (!seenKeys.has(stream.stream_key)) {
+                        seenKeys.add(stream.stream_key);
+                        uniqueStreams.push(stream);
+                    }
+                }
+                
+                availableStreams = uniqueStreams;
+                displayStreams();
+                
+                if (availableStreams.length > 0) {
+                    updateStatus(`找到 ${availableStreams.length} 个直播流`, 'live');
+                } else {
+                    updateStatus('没有找到可用的直播流', 'offline');
+                }
+                
+                console.log('最终可用的流:', availableStreams);
+            } catch (error) {
+                console.error('获取直播流失败:', error);
+                updateStatus('获取直播流失败: ' + error.message, 'offline');
+            }
+        }
+
+        // 显示直播流列表
+        function displayStreams() {
+            const container = document.getElementById('streamsContainer');
+            
+            if (availableStreams.length === 0) {
+                container.innerHTML = '<p>暂无直播流</p>';
+                return;
+            }
+
+            container.innerHTML = availableStreams.map(stream => `
+                <div class="stream-item" onclick="selectStream('${stream.id}', '${stream.stream_key}', '${stream.title}')">
+                    <strong>${stream.title}</strong><br>
+                    <small>流密钥: ${stream.stream_key}</small><br>
+                    <small>状态: ${getStatusText(stream.status)}</small>
+                </div>
+            `).join('');
+        }
+
+        // 获取状态文本
+        function getStatusText(status) {
+            switch(status) {
+                case 0: return '准备中';
+                case 1: return '直播中';
+                case 2: return '已结束';
+                default: return '未知';
+            }
+        }
+
+        // 选择直播流
+        async function selectStream(streamId, streamKey, title) {
+            console.log('选择流:', { id: streamId, streamKey: streamKey, title: title });
+            
+            // 测试HLS流可访问性
+            const isAccessible = await testHLSStream(streamKey);
+            if (!isAccessible) {
+                alert(`HLS流不可访问: ${streamKey}\n请检查流是否正在推流`);
+                return;
+            }
+            
+            currentStream = { id: streamId, streamKey: streamKey, title: title };
+            
+            // 更新UI
+            document.querySelectorAll('.stream-item').forEach(item => item.classList.remove('active'));
+            event.target.closest('.stream-item').classList.add('active');
+            
+            // 启用播放按钮
+            document.querySelector('.btn-success').disabled = false;
+            
+            updateStatus(`已选择: ${title}`, 'live');
+            console.log('选择的流:', currentStream);
+        }
+
+        // 加载直播流
+        function loadStream() {
+            if (!currentStream) {
+                alert('请先选择一个直播流');
+                return;
+            }
+
+            const streamUrl = `http://localhost:8088/live/${currentStream.streamKey}/index.m3u8`;
+            console.log('加载流:', streamUrl);
+            
+            if (Hls.isSupported()) {
+                // 销毁之前的HLS实例
+                if (hls) {
+                    hls.destroy();
+                }
+                
+                hls = new Hls();
+                hls.loadSource(streamUrl);
+                hls.attachMedia(video);
+                
+                hls.on(Hls.Events.MANIFEST_PARSED, function() {
+                    console.log('✅ 流加载成功');
+                    updateStatus(`流加载成功: ${currentStream.title}`, 'live');
+                    document.querySelector('.btn-danger').disabled = false;
+                });
+                
+                hls.on(Hls.Events.ERROR, function(event, data) {
+                    console.error('❌ HLS错误:', data);
+                    updateStatus(`流加载失败: ${data.details}`, 'offline');
+                });
+            } else {
+                alert('浏览器不支持HLS');
+            }
+        }
+
+        // 播放流
+        function playStream() {
+            if (!currentStream) {
+                alert('请先选择一个直播流');
+                return;
+            }
+            
+            if (!hls) {
+                loadStream();
+                return;
+            }
+            
+            if (video.src || (hls && hls.media)) {
+                video.play().then(() => {
+                    console.log('✅ 开始播放');
+                    updateStatus(`正在播放: ${currentStream.title}`, 'live');
+                }).catch(error => {
+                    console.error('播放失败:', error);
+                    updateStatus(`播放失败: ${error.message}`, 'offline');
+                });
+            } else {
+                alert('请先加载流');
+            }
+        }
+
+        // 停止流
+        function stopStream() {
+            if (hls) {
+                hls.destroy();
+                hls = null;
+            }
+            video.src = '';
+            currentStream = null;
+            
+            // 重置UI
+            document.querySelector('.btn-success').disabled = true;
+            document.querySelector('.btn-danger').disabled = true;
+            document.querySelectorAll('.stream-item').forEach(item => item.classList.remove('active'));
+            
+            updateStatus('已停止播放', 'offline');
+        }
+
+        // 更新状态
+        function updateStatus(message, type) {
+            const status = document.getElementById('status');
+            status.textContent = '状态: ' + message;
+            status.className = 'status ' + type;
+        }
+
+        // 页面加载时自动刷新流列表
+        window.onload = function() {
+            setTimeout(refreshStreams, 1000);
+        };
+    </script>
+</body>
+</html>

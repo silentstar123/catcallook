@@ -1,0 +1,12 @@
+# CatCal-Looking WebSocket服务器配置
+
+server:
+  host: "0.0.0.0"
+  port: 8088
+
+websocket:
+  server_url: "http://localhost:8088"
+  port: 8088
+
+auth:
+  secret: "catcal_looking_secret_key_2024"

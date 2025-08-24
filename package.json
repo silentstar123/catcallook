@@ -1,0 +1,29 @@
+{
+  "name": "catcal-looking-streaming",
+  "version": "1.0.0",
+  "description": "CatCal Looking 流媒体服务器",
+  "main": "streaming-server.js",
+  "scripts": {
+    "start": "node streaming-server.js",
+    "dev": "nodemon streaming-server.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "streaming",
+    "rtmp",
+    "hls",
+    "live",
+    "video"
+  ],
+  "author": "CatCal Team",
+  "license": "MIT",
+  "dependencies": {
+    "node-media-server": "^2.6.2"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  }
+}

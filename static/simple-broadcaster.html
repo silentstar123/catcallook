@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简单推流测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .video-container {
+            width: 100%;
+            max-width: 640px;
+            margin: 20px auto;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        #localVideo {
+            width: 100%;
+            height: auto;
+            background: #000;
+        }
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-start { background: #4CAF50; color: white; }
+        .btn-stop { background: #f44336; color: white; }
+        .btn-camera { background: #2196F3; color: white; }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            text-align: center;
+        }
+        .status.offline { background: #ffebee; color: #c62828; }
+        .status.live { background: #e8f5e8; color: #2e7d32; }
+        .stream-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .stream-info h3 { margin-top: 0; }
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎥 直播推流测试</h1>
+        
+        <div class="status offline" id="status">
+            状态: 离线
+        </div>
+
+        <div class="video-container">
+            <video id="localVideo" autoplay muted playsinline></video>
+        </div>
+
+        <div class="controls">
+            <button class="btn-camera" onclick="startCamera()">📹 开启摄像头</button>
+            <button class="btn-start" onclick="startStream()" disabled>▶️ 开始推流</button>
+            <button class="btn-stop" onclick="stopStream()" disabled>⏹️ 停止推流</button>
+        </div>
+
+        <div class="stream-info" id="streamInfo" style="display: none;">
+            <h3>📡 推流信息</h3>
+            <div class="info-item">
+                <span>RTMP地址:</span>
+                <span id="rtmpUrl">-</span>
+            </div>
+            <div class="info-item">
+                <span>流密钥:</span>
+                <span id="streamKey">-</span>
+            </div>
+            <div class="info-item">
+                <span>HLS播放地址:</span>
+                <span id="hlsUrl">-</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let stream = null;
+        let peerConnection = null;
+        let streamKey = null;
+
+        async function startCamera() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 640, height: 480 },
+                    audio: true
+                });
+                document.getElementById('localVideo').srcObject = stream;
+                document.querySelector('.btn-start').disabled = false;
+                updateStatus('摄像头已开启', 'offline');
+            } catch (error) {
+                console.error('摄像头开启失败:', error);
+                alert('摄像头开启失败: ' + error.message);
+            }
+        }
+
+        async function startStream() {
+            if (!stream) {
+                alert('请先开启摄像头');
+                return;
+            }
+
+            try {
+                // 创建直播流
+                const response = await fetch('/api/v1/live/streams', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': getToken()
+                    },
+                    body: JSON.stringify({
+                        title: '测试直播',
+                        description: '简单推流测试'
+                    })
+                });
+
+                const data = await response.json();
+                if (data.id) {
+                    streamKey = data.stream_key;
+                    
+                    // 开始直播
+                    await fetch(`/api/v1/live/streams/${data.id}/start`, {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': getToken()
+                        }
+                    });
+
+                    updateStreamInfo();
+                    updateStatus('直播中', 'live');
+                    document.querySelector('.btn-start').disabled = true;
+                    document.querySelector('.btn-stop').disabled = false;
+                }
+            } catch (error) {
+                console.error('开始推流失败:', error);
+                alert('开始推流失败: ' + error.message);
+            }
+        }
+
+        function stopStream() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            document.getElementById('localVideo').srcObject = null;
+            updateStatus('已停止', 'offline');
+            document.querySelector('.btn-start').disabled = true;
+            document.querySelector('.btn-stop').disabled = true;
+            document.getElementById('streamInfo').style.display = 'none';
+        }
+
+        function updateStatus(message, type) {
+            const status = document.getElementById('status');
+            status.textContent = '状态: ' + message;
+            status.className = 'status ' + type;
+        }
+
+        function updateStreamInfo() {
+            if (streamKey) {
+                document.getElementById('rtmpUrl').textContent = `rtmp://localhost:1936/live/${streamKey}`;
+                document.getElementById('streamKey').textContent = streamKey;
+                document.getElementById('hlsUrl').textContent = `http://localhost:8088/live/${streamKey}/index.m3u8`;
+                document.getElementById('streamInfo').style.display = 'block';
+            }
+        }
+
+        function getToken() {
+            // 这里应该从登录页面获取token，暂时使用测试token
+            return 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2hvcCIsInVzZXJuYW1lIjoi54yr5LmQ44Gu5a6_MSIsImFjY291bnQiOiIxMDAwMDAwMDE3IiwiZW1haWwiOiIyMTMxMjNAcXEuY29tIiwiZXhwIjoxNzU4MjcxMzA4LCJpc3MiOiIxMDAwMDAwMDE3In0.k1EC9fxo5xrQVrlNUAtJ65BaXwKzt7gDQV_XDZAoJKw';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# CatCal-Looking HLS服务器配置
+
+server:
+  host: "0.0.0.0"
+  port: 8080
+
+rtmp:
+  port: 1935
+
+storage:
+  path: "./storage"
+
+ffmpeg:
+  path: "ffmpeg"
+  video_codec: "libx264"
+  audio_codec: "aac"
+  preset: "ultrafast"
+  tune: "zerolatency"
+  video_bitrate: "1000k"
+  audio_bitrate: "128k"
+  fps: 30
+
+hls:
+  segment_time: 2
+  segment_list_size: 6
+  delete_segments: true

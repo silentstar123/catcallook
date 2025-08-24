@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简单观看测试</title>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .video-container {
+            width: 100%;
+            max-width: 640px;
+            margin: 20px auto;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        #videoPlayer {
+            width: 100%;
+            height: auto;
+            background: #000;
+        }
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-play { background: #4CAF50; color: white; }
+        .btn-stop { background: #f44336; color: white; }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            text-align: center;
+        }
+        .status.offline { background: #ffebee; color: #c62828; }
+        .status.live { background: #e8f5e8; color: #2e7d32; }
+        .stream-input {
+            margin: 20px 0;
+            text-align: center;
+        }
+        input[type="text"] {
+            width: 300px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-right: 10px;
+        }
+        .preset-buttons {
+            margin: 10px 0;
+        }
+        .preset-btn {
+            background: #2196F3;
+            color: white;
+            margin: 5px;
+        }
+        .preset-btn.active {
+            background: #1976D2;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>👀 直播观看测试</h1>
+        
+        <div class="status offline" id="status">
+            状态: 未连接
+        </div>
+
+        <div class="stream-input">
+            <input type="text" id="streamUrl" placeholder="输入HLS流地址" 
+                   value="http://localhost:8088/live/5668cad61b9955c977dfbaa5e1777f6e/index.m3u8">
+            <button onclick="loadStream()">🔄 加载</button>
+            <button onclick="playVideo()">▶️ 播放</button>
+            <button onclick="stopStream()">⏹️ 停止</button>
+        </div>
+
+        <div class="preset-buttons">
+            <button class="preset-btn" onclick="loadPreset('5668cad61b9955c977dfbaa5e1777f6e')">当前直播流</button>
+            <button class="preset-btn" onclick="loadPreset('test_key_001')">测试流1</button>
+        </div>
+
+        <div style="background: #f0f8ff; padding: 15px; border-radius: 4px; margin: 10px 0;">
+            <h4>📡 推流信息</h4>
+            <p><strong>RTMP推流地址:</strong> rtmp://localhost:1936/live/5668cad61b9955c977dfbaa5e1777f6e</p>
+            <p><strong>HLS播放地址:</strong> http://localhost:8088/live/5668cad61b9955c977dfbaa5e1777f6e/index.m3u8</p>
+            <p><strong>推流命令:</strong> ffmpeg -f lavfi -i testsrc=duration=60:size=640x480:rate=30 -f lavfi -i sine=frequency=1000:duration=60 -c:v libx264 -preset ultrafast -tune zerolatency -c:a aac -b:v 500k -b:a 128k -f flv rtmp://localhost:1936/live/5668cad61b9955c977dfbaa5e1777f6e</p>
+        </div>
+
+        <div class="video-container">
+            <video id="videoPlayer" controls></video>
+        </div>
+
+        <div id="streamInfo" style="display: none;">
+            <h3>📊 流信息</h3>
+            <p>当前播放: <span id="currentStream">-</span></p>
+            <p>播放状态: <span id="playStatus">-</span></p>
+        </div>
+    </div>
+
+    <script>
+        let hls = null;
+        let video = document.getElementById('videoPlayer');
+
+        function loadStream() {
+            const streamUrl = document.getElementById('streamUrl').value;
+            if (!streamUrl) {
+                alert('请输入流地址');
+                return;
+            }
+
+            stopStream();
+            
+            if (Hls.isSupported()) {
+                hls = new Hls();
+                hls.loadSource(streamUrl);
+                hls.attachMedia(video);
+                
+                hls.on(Hls.Events.MANIFEST_PARSED, function() {
+                    console.log('✅ 流加载成功');
+                    updateStatus('准备播放', 'live');
+                    updateStreamInfo(streamUrl, '准备播放');
+                    // 不自动播放，等待用户交互
+                    updateStatus('点击播放按钮开始播放', 'live');
+                });
+
+                hls.on(Hls.Events.ERROR, function(event, data) {
+                    console.error('❌ HLS错误:', data);
+                    if (data.fatal) {
+                        updateStatus('播放错误: ' + data.details, 'offline');
+                        updateStreamInfo(streamUrl, '错误: ' + data.details);
+                    } else {
+                        console.log('⚠️ 非致命错误:', data.details);
+                    }
+                });
+            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                // Safari原生支持
+                video.src = streamUrl;
+                video.addEventListener('loadedmetadata', function() {
+                    updateStatus('播放中', 'live');
+                    updateStreamInfo(streamUrl, '播放中');
+                    video.play();
+                });
+            } else {
+                alert('浏览器不支持HLS播放');
+            }
+        }
+
+        function stopStream() {
+            if (hls) {
+                hls.destroy();
+                hls = null;
+            }
+            video.src = '';
+            updateStatus('已停止', 'offline');
+            updateStreamInfo('', '已停止');
+        }
+
+        function playVideo() {
+            if (video.src || (hls && hls.media)) {
+                video.play().then(() => {
+                    updateStatus('播放中', 'live');
+                    updateStreamInfo(document.getElementById('streamUrl').value, '播放中');
+                }).catch(error => {
+                    console.error('播放失败:', error);
+                    updateStatus('播放失败: ' + error.message, 'offline');
+                });
+            } else {
+                alert('请先加载流');
+            }
+        }
+
+        function loadPreset(streamKey) {
+            const streamUrl = `http://localhost:8088/live/${streamKey}/index.m3u8`;
+            document.getElementById('streamUrl').value = streamUrl;
+            
+            // 更新预设按钮状态
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            // 修复：使用querySelector找到对应的按钮
+            const targetBtn = document.querySelector(`[onclick="loadPreset('${streamKey}')"]`);
+            if (targetBtn) {
+                targetBtn.classList.add('active');
+            }
+            
+            loadStream();
+        }
+
+        function updateStatus(message, type) {
+            const status = document.getElementById('status');
+            status.textContent = '状态: ' + message;
+            status.className = 'status ' + type;
+        }
+
+        function updateStreamInfo(streamUrl, status) {
+            document.getElementById('currentStream').textContent = streamUrl;
+            document.getElementById('playStatus').textContent = status;
+            document.getElementById('streamInfo').style.display = 'block';
+        }
+
+        // 页面加载时自动加载当前直播流
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🎥 观看页面已加载');
+            setTimeout(() => {
+                loadPreset('5668cad61b9955c977dfbaa5e1777f6e');
+                updateStatus('流已加载，点击播放按钮开始观看', 'offline');
+            }, 1000);
+        });
+    </script>
+</body>
+</html>

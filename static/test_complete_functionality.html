@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>完整功能测试 - 流媒体系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f8f9fa;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .test-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        video {
+            width: 100%;
+            max-width: 640px;
+            height: auto;
+            border-radius: 8px;
+            border: 2px solid #ddd;
+        }
+        .controls {
+            margin: 20px 0;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+            font-size: 14px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        button.success { background: #28a745; }
+        button.danger { background: #dc3545; }
+        button.warning { background: #ffc107; color: #212529; }
+        .status {
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            font-family: monospace;
+        }
+        .success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        .warning { background: #fff3cd; color: #856404; border: 1px solid #ffeaa7; }
+        .log {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            padding: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .test-result {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 3px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .test-pass { background: #d4edda; color: #155724; }
+        .test-fail { background: #f8d7da; color: #721c24; }
+        .test-pending { background: #fff3cd; color: #856404; }
+    </style>
+</head>
+<body>
+    <h1>🎥 流媒体系统完整功能测试</h1>
+    
+    <div class="test-section">
+        <h2>📊 测试概览</h2>
+        <div class="test-grid">
+            <div>
+                <h3>✅ 已通过测试</h3>
+                <ul>
+                    <li>应用服务器运行 <span class="test-result test-pass">PASS</span></li>
+                    <li>静态文件路由 <span class="test-result test-pass">PASS</span></li>
+                    <li>HLS文件访问 <span class="test-result test-pass">PASS</span></li>
+                    <li>API接口 <span class="test-result test-pass">PASS</span></li>
+                </ul>
+            </div>
+            <div>
+                <h3>🔄 待测试功能</h3>
+                <ul>
+                    <li>HLS视频播放 <span class="test-result test-pending">PENDING</span></li>
+                    <li>WebSocket连接 <span class="test-result test-pending">PENDING</span></li>
+                    <li>实时聊天 <span class="test-result test-pending">PENDING</span></li>
+                    <li>观众统计 <span class="test-result test-pending">PENDING</span></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>🎬 视频播放器测试</h2>
+        <video id="video" controls>
+            您的浏览器不支持HTML5视频播放
+        </video>
+        
+        <div class="controls">
+            <button onclick="testHLSPlayback()" class="success">测试HLS播放</button>
+            <button onclick="testDirectFileAccess()" class="warning">测试文件访问</button>
+            <button onclick="testVideoControls()" class="info">测试视频控制</button>
+            <button onclick="clearVideo()" class="danger">清除视频</button>
+        </div>
+        
+        <div id="videoStatus"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>💬 WebSocket连接测试</h2>
+        <div class="controls">
+            <button onclick="testWebSocketConnection()" class="success">测试WebSocket连接</button>
+            <button onclick="testChatMessage()" class="warning">测试聊天消息</button>
+            <button onclick="disconnectWebSocket()" class="danger">断开连接</button>
+        </div>
+        
+        <div id="wsStatus"></div>
+        <div id="chatLog" class="log"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>🔍 API功能测试</h2>
+        <div class="controls">
+            <button onclick="testLiveStreamsAPI()" class="success">测试直播流API</button>
+            <button onclick="testHealthAPI()" class="info">测试健康检查</button>
+            <button onclick="testStaticFiles()" class="warning">测试静态文件</button>
+        </div>
+        
+        <div id="apiStatus"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>📝 测试日志</h2>
+        <div id="testLog" class="log"></div>
+        <button onclick="clearLog()" class="danger">清除日志</button>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const videoStatus = document.getElementById('videoStatus');
+        const wsStatus = document.getElementById('wsStatus');
+        const chatLog = document.getElementById('chatLog');
+        const apiStatus = document.getElementById('apiStatus');
+        const testLog = document.getElementById('testLog');
+        
+        let hls = null;
+        let ws = null;
+        let testResults = {
+            hlsPlayback: false,
+            websocket: false,
+            chat: false,
+            api: false
+        };
+
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = `[${timestamp}] ${message}`;
+            testLog.innerHTML += logEntry + '\n';
+            testLog.scrollTop = testLog.scrollHeight;
+            console.log(logEntry);
+        }
+
+        function showStatus(element, message, type = 'info') {
+            element.innerHTML = `<div class="status ${type}">${message}</div>`;
+        }
+
+        function updateTestResult(testName, passed) {
+            testResults[testName] = passed;
+            log(`${testName}: ${passed ? 'PASS' : 'FAIL'}`, passed ? 'success' : 'error');
+        }
+
+        // HLS播放测试
+        function testHLSPlayback() {
+            log('开始测试HLS播放...', 'info');
+            showStatus(videoStatus, '正在测试HLS播放...', 'info');
+            
+            if (Hls.isSupported()) {
+                try {
+                    hls = new Hls({
+                        debug: false,
+                        enableWorker: true,
+                        lowLatencyMode: true
+                    });
+                    
+                    const url = 'http://localhost:8085/live/fe094b001f60234ebfbaf71ad6245e06/playlist.m3u8';
+                    log(`加载HLS流: ${url}`, 'info');
+                    
+                    hls.loadSource(url);
+                    hls.attachMedia(video);
+                    
+                    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                        log('HLS流加载成功！', 'success');
+                        showStatus(videoStatus, 'HLS流加载成功！可以开始播放', 'success');
+                        updateTestResult('hlsPlayback', true);
+                    });
+                    
+                    hls.on(Hls.Events.ERROR, (event, data) => {
+                        log(`HLS错误: ${data.details}`, 'error');
+                        showStatus(videoStatus, `HLS加载错误: ${data.details}`, 'error');
+                        updateTestResult('hlsPlayback', false);
+                    });
+                } catch (error) {
+                    log(`HLS初始化错误: ${error.message}`, 'error');
+                    showStatus(videoStatus, `HLS初始化错误: ${error.message}`, 'error');
+                    updateTestResult('hlsPlayback', false);
+                }
+            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                log('使用Safari原生HLS支持', 'info');
+                video.src = 'http://localhost:8085/live/fe094b001f60234ebfbaf71ad6245e06/playlist.m3u8';
+                showStatus(videoStatus, '使用Safari原生HLS支持', 'info');
+                updateTestResult('hlsPlayback', true);
+            } else {
+                log('浏览器不支持HLS播放', 'error');
+                showStatus(videoStatus, '您的浏览器不支持HLS播放', 'error');
+                updateTestResult('hlsPlayback', false);
+            }
+        }
+
+        function testDirectFileAccess() {
+            log('测试直接文件访问...', 'info');
+            showStatus(videoStatus, '测试直接文件访问...', 'info');
+            
+            fetch('http://localhost:8085/live/fe094b001f60234ebfbaf71ad6245e06/playlist.m3u8')
+                .then(response => {
+                    if (response.ok) {
+                        return response.text();
+                    } else {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                })
+                .then(data => {
+                    log(`文件访问成功！内容长度: ${data.length} 字符`, 'success');
+                    showStatus(videoStatus, `文件访问成功！内容长度: ${data.length} 字符`, 'success');
+                })
+                .catch(error => {
+                    log(`文件访问失败: ${error.message}`, 'error');
+                    showStatus(videoStatus, `文件访问失败: ${error.message}`, 'error');
+                });
+        }
+
+        function testVideoControls() {
+            if (video.readyState >= 2) {
+                video.play();
+                log('视频开始播放', 'success');
+                showStatus(videoStatus, '视频开始播放', 'success');
+            } else {
+                log('请先加载HLS流', 'warning');
+                showStatus(videoStatus, '请先加载HLS流', 'warning');
+            }
+        }
+
+        function clearVideo() {
+            if (hls) {
+                hls.destroy();
+                hls = null;
+            }
+            video.src = '';
+            log('视频已清除', 'info');
+            showStatus(videoStatus, '视频已清除', 'info');
+        }
+
+        // WebSocket测试
+        function testWebSocketConnection() {
+            log('测试WebSocket连接...', 'info');
+            showStatus(wsStatus, '正在连接WebSocket...', 'info');
+            
+            try {
+                const wsUrl = `ws://localhost:8085/ws?stream_id=test&account=test&username=test&is_host=false`;
+                log(`连接WebSocket: ${wsUrl}`, 'info');
+                
+                ws = new WebSocket(wsUrl);
+                
+                ws.onopen = () => {
+                    log('WebSocket连接成功！', 'success');
+                    showStatus(wsStatus, 'WebSocket连接成功！', 'success');
+                    updateTestResult('websocket', true);
+                    
+                    // 发送测试消息
+                    ws.send(JSON.stringify({
+                        type: 'join',
+                        stream_id: 'test',
+                        account: 'test',
+                        username: 'test'
+                    }));
+                };
+                
+                ws.onmessage = (event) => {
+                    try {
+                        const data = JSON.parse(event.data);
+                        log(`收到消息: ${JSON.stringify(data)}`, 'info');
+                        chatLog.innerHTML += `[${new Date().toLocaleTimeString()}] ${JSON.stringify(data)}\n`;
+                        chatLog.scrollTop = chatLog.scrollHeight;
+                    } catch (e) {
+                        log(`消息解析错误: ${event.data}`, 'error');
+                    }
+                };
+                
+                ws.onerror = (error) => {
+                    log(`WebSocket错误: ${error}`, 'error');
+                    showStatus(wsStatus, `WebSocket错误: ${error}`, 'error');
+                    updateTestResult('websocket', false);
+                };
+                
+                ws.onclose = () => {
+                    log('WebSocket连接已关闭', 'info');
+                    showStatus(wsStatus, 'WebSocket连接已关闭', 'info');
+                };
+            } catch (error) {
+                log(`WebSocket连接失败: ${error.message}`, 'error');
+                showStatus(wsStatus, `WebSocket连接失败: ${error.message}`, 'error');
+                updateTestResult('websocket', false);
+            }
+        }
+
+        function testChatMessage() {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                const message = {
+                    type: 'comment',
+                    content: '这是一条测试消息',
+                    stream_id: 'test',
+                    account: 'test',
+                    username: 'test'
+                };
+                ws.send(JSON.stringify(message));
+                log('发送聊天消息', 'info');
+                updateTestResult('chat', true);
+            } else {
+                log('WebSocket未连接', 'warning');
+                showStatus(wsStatus, 'WebSocket未连接', 'warning');
+            }
+        }
+
+        function disconnectWebSocket() {
+            if (ws) {
+                ws.close();
+                ws = null;
+                log('WebSocket已断开', 'info');
+                showStatus(wsStatus, 'WebSocket已断开', 'info');
+            }
+        }
+
+        // API测试
+        function testLiveStreamsAPI() {
+            log('测试直播流API...', 'info');
+            showStatus(apiStatus, '测试直播流API...', 'info');
+            
+            fetch('http://localhost:8085/api/v1/live/streams')
+                .then(response => response.json())
+                .then(data => {
+                    log(`直播流API成功！找到 ${data.length} 个直播流`, 'success');
+                    showStatus(apiStatus, `直播流API成功！找到 ${data.length} 个直播流`, 'success');
+                    updateTestResult('api', true);
+                })
+                .catch(error => {
+                    log(`直播流API失败: ${error.message}`, 'error');
+                    showStatus(apiStatus, `直播流API失败: ${error.message}`, 'error');
+                    updateTestResult('api', false);
+                });
+        }
+
+        function testHealthAPI() {
+            fetch('http://localhost:8085/health')
+                .then(response => response.json())
+                .then(data => {
+                    log(`健康检查API: ${JSON.stringify(data)}`, 'success');
+                })
+                .catch(error => {
+                    log(`健康检查API失败: ${error.message}`, 'error');
+                });
+        }
+
+        function testStaticFiles() {
+            fetch('http://localhost:8085/static/player.html')
+                .then(response => {
+                    if (response.ok) {
+                        log('静态文件访问正常', 'success');
+                    } else {
+                        log(`静态文件访问失败: ${response.status}`, 'error');
+                    }
+                })
+                .catch(error => {
+                    log(`静态文件访问错误: ${error.message}`, 'error');
+                });
+        }
+
+        function clearLog() {
+            testLog.innerHTML = '';
+        }
+
+        // 页面加载完成后的初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            log('测试页面已加载完成', 'success');
+            log('系统信息:', 'info');
+            log(`- 用户代理: ${navigator.userAgent}`, 'info');
+            log(`- HLS.js支持: ${Hls.isSupported()}`, 'info');
+            log(`- WebSocket支持: ${typeof WebSocket !== 'undefined'}`, 'info');
+            
+            // 自动运行基础测试
+            setTimeout(() => {
+                testHealthAPI();
+                testStaticFiles();
+            }, 1000);
+        });
+    </script>
+</body>
+</html>

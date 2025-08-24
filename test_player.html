@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HLS播放器测试</title>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .player-container {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        video {
+            width: 100%;
+            max-width: 640px;
+            height: auto;
+            border-radius: 8px;
+        }
+        .controls {
+            margin: 20px 0;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+    </style>
+</head>
+<body>
+    <h1>🎥 HLS播放器测试</h1>
+    
+    <div class="player-container">
+        <h2>视频播放器</h2>
+        <video id="video" controls>
+            您的浏览器不支持HTML5视频播放
+        </video>
+        
+        <div class="controls">
+            <button onclick="loadHLS()">加载HLS流</button>
+            <button onclick="playVideo()">播放</button>
+            <button onclick="pauseVideo()">暂停</button>
+            <button onclick="testDirectFile()">测试直接文件访问</button>
+        </div>
+        
+        <div id="status"></div>
+    </div>
+    
+    <div class="player-container">
+        <h2>测试信息</h2>
+        <p><strong>流密钥:</strong> fe094b001f60234ebfbaf71ad6245e06</p>
+        <p><strong>HLS文件路径:</strong> storage/live/fe094b001f60234ebfbaf71ad6245e06/playlist.m3u8</p>
+        <p><strong>测试URL:</strong> http://localhost:8085/test-hls/fe094b001f60234ebfbaf71ad6245e06/playlist.m3u8</p>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const status = document.getElementById('status');
+        let hls = null;
+
+        function showStatus(message, type = 'info') {
+            status.innerHTML = `<div class="status ${type}">${message}</div>`;
+        }
+
+        function loadHLS() {
+            showStatus('正在加载HLS流...', 'info');
+            
+            if (Hls.isSupported()) {
+                hls = new Hls({
+                    debug: false,
+                    enableWorker: true,
+                    lowLatencyMode: true
+                });
+                
+                const url = 'http://localhost:8085/test-hls/fe094b001f60234ebfbaf71ad6245e06/playlist.m3u8';
+                hls.loadSource(url);
+                hls.attachMedia(video);
+                
+                hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                    showStatus('HLS流加载成功！可以开始播放', 'success');
+                });
+                
+                hls.on(Hls.Events.ERROR, (event, data) => {
+                    showStatus(`HLS加载错误: ${data.details}`, 'error');
+                    console.error('HLS error:', data);
+                });
+            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                // Safari原生支持
+                video.src = 'http://localhost:8085/test-hls/fe094b001f60234ebfbaf71ad6245e06/playlist.m3u8';
+                showStatus('使用Safari原生HLS支持', 'info');
+            } else {
+                showStatus('您的浏览器不支持HLS播放', 'error');
+            }
+        }
+
+        function playVideo() {
+            if (video.readyState >= 2) {
+                video.play();
+                showStatus('开始播放', 'success');
+            } else {
+                showStatus('请先加载HLS流', 'error');
+            }
+        }
+
+        function pauseVideo() {
+            video.pause();
+            showStatus('已暂停', 'info');
+        }
+
+        function testDirectFile() {
+            showStatus('测试直接文件访问...', 'info');
+            
+            fetch('http://localhost:8085/test-hls/fe094b001f60234ebfbaf71ad6245e06/playlist.m3u8')
+                .then(response => {
+                    if (response.ok) {
+                        return response.text();
+                    } else {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                })
+                .then(data => {
+                    showStatus(`文件访问成功！内容长度: ${data.length} 字符`, 'success');
+                    console.log('HLS content:', data);
+                })
+                .catch(error => {
+                    showStatus(`文件访问失败: ${error.message}`, 'error');
+                });
+        }
+
+        // 页面加载完成后的初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            showStatus('播放器已就绪，请点击"加载HLS流"开始测试', 'info');
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>WebRTC直播播放器</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .video-container {
+            width: 100%;
+            max-width: 640px;
+            margin: 20px auto;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        #video {
+            width: 100%;
+            height: auto;
+            background: #000;
+        }
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-primary { background: #2196F3; color: white; }
+        .btn-success { background: #4CAF50; color: white; }
+        .btn-danger { background: #f44336; color: white; }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            text-align: center;
+        }
+        .status.offline { background: #ffebee; color: #c62828; }
+        .status.live { background: #e8f5e8; color: #2e7d32; }
+        .stream-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎥 WebRTC直播播放器</h1>
+        
+        <div class="status offline" id="status">
+            状态: 未连接
+        </div>
+
+        <div class="video-container">
+            <video id="video" autoplay playsinline controls></video>
+        </div>
+
+        <div class="controls">
+            <button class="btn-primary" onclick="startWebRTC()">🔗 连接WebRTC</button>
+            <button class="btn-danger" onclick="stopWebRTC()">⏹️ 停止连接</button>
+        </div>
+
+        <div class="stream-info">
+            <h3>📡 连接信息</h3>
+            <p><strong>WebRTC服务器:</strong> <span id="webrtcServer">ws://localhost:8085/webrtc</span></p>
+            <p><strong>流密钥:</strong> <input type="text" id="streamKey" value="7d61374cf644de9032a08621de7aba96" style="width: 300px; padding: 5px;"></p>
+            <p><strong>连接状态:</strong> <span id="connectionStatus">未连接</span></p>
+        </div>
+    </div>
+
+    <script>
+        let peerConnection = null;
+        let webSocket = null;
+        let video = document.getElementById('video');
+        let isConnected = false;
+
+        // 开始WebRTC连接
+        async function startWebRTC() {
+            if (isConnected) {
+                alert('已经连接了');
+                return;
+            }
+
+            const streamKey = document.getElementById('streamKey').value;
+            if (!streamKey) {
+                alert('请输入流密钥');
+                return;
+            }
+
+            try {
+                updateStatus('正在连接WebRTC...', 'offline');
+                updateConnectionStatus('连接中...');
+
+                // 创建WebSocket连接
+                await connectWebSocket(streamKey);
+
+                // 创建RTCPeerConnection
+                await createPeerConnection();
+
+                // 发送加入流请求
+                await joinStream(streamKey);
+
+                updateStatus('WebRTC连接成功', 'live');
+                updateConnectionStatus('已连接');
+                isConnected = true;
+
+            } catch (error) {
+                console.error('WebRTC连接失败:', error);
+                updateStatus('WebRTC连接失败: ' + error.message, 'offline');
+                updateConnectionStatus('连接失败');
+            }
+        }
+
+        // 连接WebSocket
+        async function connectWebSocket(streamKey) {
+            return new Promise((resolve, reject) => {
+                const wsUrl = `ws://localhost:8085/webrtc?stream_key=${streamKey}`;
+                webSocket = new WebSocket(wsUrl);
+
+                webSocket.onopen = () => {
+                    console.log('WebSocket连接成功');
+                    resolve();
+                };
+
+                webSocket.onmessage = (event) => {
+                    handleWebSocketMessage(event.data);
+                };
+
+                webSocket.onerror = (error) => {
+                    console.error('WebSocket错误:', error);
+                    reject(new Error('WebSocket连接失败'));
+                };
+
+                webSocket.onclose = () => {
+                    console.log('WebSocket连接关闭');
+                    isConnected = false;
+                    updateStatus('WebRTC连接已断开', 'offline');
+                    updateConnectionStatus('已断开');
+                };
+            });
+        }
+
+        // 创建RTCPeerConnection
+        async function createPeerConnection() {
+            const configuration = {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' }
+                ]
+            };
+
+            peerConnection = new RTCPeerConnection(configuration);
+
+            // 处理远程流
+            peerConnection.ontrack = (event) => {
+                console.log('收到远程流');
+                if (video.srcObject !== event.streams[0]) {
+                    video.srcObject = event.streams[0];
+                }
+            };
+
+            // 处理ICE候选
+            peerConnection.onicecandidate = (event) => {
+                if (event.candidate) {
+                    sendWebSocketMessage({
+                        type: 'ice_candidate',
+                        candidate: event.candidate
+                    });
+                }
+            };
+
+            // 处理连接状态变化
+            peerConnection.onconnectionstatechange = () => {
+                console.log('连接状态:', peerConnection.connectionState);
+                updateConnectionStatus(peerConnection.connectionState);
+            };
+        }
+
+        // 加入流
+        async function joinStream(streamKey) {
+            // 创建offer
+            const offer = await peerConnection.createOffer({
+                offerToReceiveVideo: true,
+                offerToReceiveAudio: true
+            });
+
+            await peerConnection.setLocalDescription(offer);
+
+            // 发送offer到服务器
+            sendWebSocketMessage({
+                type: 'join_stream',
+                stream_key: streamKey,
+                offer: offer
+            });
+        }
+
+        // 处理WebSocket消息
+        function handleWebSocketMessage(data) {
+            try {
+                const message = JSON.parse(data);
+                console.log('收到WebSocket消息:', message);
+
+                switch (message.type) {
+                    case 'answer':
+                        handleAnswer(message.answer);
+                        break;
+                    case 'ice_candidate':
+                        handleIceCandidate(message.candidate);
+                        break;
+                    case 'stream_ready':
+                        console.log('流准备就绪');
+                        break;
+                    case 'error':
+                        console.error('服务器错误:', message.error);
+                        updateStatus('服务器错误: ' + message.error, 'offline');
+                        break;
+                }
+            } catch (error) {
+                console.error('解析WebSocket消息失败:', error);
+            }
+        }
+
+        // 处理answer
+        async function handleAnswer(answer) {
+            try {
+                await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+                console.log('设置远程描述成功');
+            } catch (error) {
+                console.error('设置远程描述失败:', error);
+            }
+        }
+
+        // 处理ICE候选
+        async function handleIceCandidate(candidate) {
+            try {
+                await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+                console.log('添加ICE候选成功');
+            } catch (error) {
+                console.error('添加ICE候选失败:', error);
+            }
+        }
+
+        // 发送WebSocket消息
+        function sendWebSocketMessage(message) {
+            if (webSocket && webSocket.readyState === WebSocket.OPEN) {
+                webSocket.send(JSON.stringify(message));
+            } else {
+                console.error('WebSocket未连接');
+            }
+        }
+
+        // 停止WebRTC连接
+        function stopWebRTC() {
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+            if (webSocket) {
+                webSocket.close();
+                webSocket = null;
+            }
+            if (video.srcObject) {
+                video.srcObject = null;
+            }
+            isConnected = false;
+            updateStatus('WebRTC连接已停止', 'offline');
+            updateConnectionStatus('已停止');
+        }
+
+        // 更新状态
+        function updateStatus(message, type) {
+            const status = document.getElementById('status');
+            status.textContent = '状态: ' + message;
+            status.className = 'status ' + type;
+        }
+
+        // 更新连接状态
+        function updateConnectionStatus(status) {
+            document.getElementById('connectionStatus').textContent = status;
+        }
+
+        // 页面卸载时清理
+        window.onbeforeunload = function() {
+            stopWebRTC();
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CatCal-Looking API服务器</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 40px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 40px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        .status {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+        .status-item {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        .status-item h3 {
+            margin: 0 0 10px 0;
+            font-size: 1.2em;
+        }
+        .status-item p {
+            margin: 0;
+            font-size: 1.1em;
+            font-weight: bold;
+        }
+        .links {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+        .btn {
+            display: inline-block;
+            padding: 15px 25px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            text-decoration: none;
+            border-radius: 10px;
+            text-align: center;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+            border-color: rgba(255, 255, 255, 0.5);
+        }
+        .api-info {
+            margin-top: 40px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+        .api-info h3 {
+            margin-top: 0;
+        }
+        .api-endpoint {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 10px;
+            border-radius: 5px;
+            margin: 5px 0;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎥 CatCal-Looking API服务器</h1>
+        
+        <div class="status">
+            <div class="status-item">
+                <h3>🚀 API服务器</h3>
+                <p>运行中</p>
+            </div>
+            <div class="status-item">
+                <h3>📺 HLS服务器</h3>
+                <p>端口 8080</p>
+            </div>
+            <div class="status-item">
+                <h3>🔌 WebSocket服务器</h3>
+                <p>端口 8088</p>
+            </div>
+        </div>
+
+        <div class="links">
+            <a href="/admin" class="btn">⚙️ 管理后台</a>
+            <a href="/health" class="btn">📊 健康检查</a>
+            <a href="/api/v1/live/streams" class="btn">📺 直播列表</a>
+            <a href="http://localhost:8080" class="btn">🎬 HLS服务</a>
+            <a href="http://localhost:8088" class="btn">💬 WebSocket</a>
+        </div>
+
+        <div class="api-info">
+            <h3>🔗 API端点</h3>
+            <div class="api-endpoint">GET /health - 健康检查</div>
+            <div class="api-endpoint">GET /api/v1/live/streams - 获取直播列表</div>
+            <div class="api-endpoint">GET /api/v1/live/streams/:id - 获取直播详情</div>
+            <div class="api-endpoint">POST /api/v1/live/streams - 创建直播</div>
+        </div>
+    </div>
+
+    <script>
+        // 检查服务状态
+        async function checkServices() {
+            const services = [
+                { name: 'API服务器', url: '/health' },
+                { name: 'HLS服务器', url: 'http://localhost:8080/health' },
+                { name: 'WebSocket服务器', url: 'http://localhost:8088/health' }
+            ];
+
+            for (const service of services) {
+                try {
+                    const response = await fetch(service.url);
+                    if (response.ok) {
+                        console.log(`${service.name} 运行正常`);
+                    } else {
+                        console.warn(`${service.name} 响应异常: ${response.status}`);
+                    }
+                } catch (error) {
+                    console.error(`${service.name} 连接失败:`, error);
+                }
+            }
+        }
+
+        // 页面加载时检查服务状态
+        window.addEventListener('load', checkServices);
+    </script>
+</body>
+</html>

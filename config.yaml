@@ -1,0 +1,77 @@
+auth:
+  secret: catcal_looking_secret_key_2024
+
+# 主服务器配置
+main_server:
+  api_url: "http://localhost:8082/api/v1"
+  auth_secret: "xxxyyyzzz"  # 与主服务器相同的密钥
+
+database:
+  host: "127.0.0.1"
+  port: 5432
+  user: "catcal"
+  password: "catcal123456"
+  db: "catcal"
+
+server:
+  port: 8087  # 直播器具服务端口
+  host: "0.0.0.0"
+
+# 流媒体配置
+streaming:
+  rtmp_port: 1937          # RTMP推流端口 (避免冲突)
+  hls_port: 8089           # HLS播放端口 (避免冲突)
+  storage_path: "./storage" # 存储路径
+  ffmpeg_path: "ffmpeg"    # FFmpeg可执行文件路径
+  
+  # 视频编码配置
+  video:
+    codec: "libx264"       # 视频编码器
+    preset: "ultrafast"    # 编码预设
+    tune: "zerolatency"    # 低延迟调优
+    bitrate: "1000k"       # 视频比特率
+    fps: 30                # 帧率
+    
+  # 音频编码配置
+  audio:
+    codec: "aac"           # 音频编码器
+    bitrate: "128k"        # 音频比特率
+    sample_rate: 44100     # 采样率
+    
+  # HLS配置
+  hls:
+    segment_time: 2        # 分段时间(秒)
+    segment_list_size: 6   # 播放列表大小
+    delete_segments: true  # 删除旧片段
+
+live:
+  stream_key_length: 16
+  max_viewers_per_stream: 1000
+  stream_timeout: 300 # 5 minutes
+
+redis:
+  host: "127.0.0.1"
+  port: 6379
+  password: ""
+  db: 0
+
+wechat: 
+  appid: wx071ae9d89400bde1
+  secret: cf5a3d39cbd1493c3785d5c53a86ac4b
+
+email:
+  host: "smtp.gmail.com"
+  port: 587
+  username: "your-email@gmail.com"
+  password: "your-app-password"
+  from: "CatCal Looking <your-email@gmail.com>"
+
+storage:
+  type: "local" # local, s3, cos
+  path: "./storage"
+  local_path: "./storage"
+  s3:
+    secret_id: ""
+    secret_key: ""
+    region: "ap-guangzhou"
+    bucket: "catcal-looking"

@@ -1,0 +1,29 @@
+# CatCal-Looking API服务器配置
+
+server:
+  host: "0.0.0.0"
+  port: 8087
+
+database:
+  host: "127.0.0.1"
+  port: 5432
+  user: "catcal"
+  password: "catcal123456"
+  db: "catcal"
+
+redis:
+  host: "127.0.0.1"
+  port: 6379
+  password: ""
+  db: 0
+
+hls:
+  server_url: "http://localhost:8080"
+  port: 8080
+
+websocket:
+  server_url: "http://localhost:8088"
+  port: 8088
+
+auth:
+  secret: "catcal_looking_secret_key_2024"
